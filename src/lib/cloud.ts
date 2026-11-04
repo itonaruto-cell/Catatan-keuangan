@@ -51,10 +51,11 @@ export async function uploadNow(force = false): Promise<void> {
   set({ busy: true, error: '' });
   try {
     const r = await call('PUT', state.code, await exportAll(), force);
-    if (r.status === 409) throw new Error('Data di HP ini kosong, jadi cadangan online yang berisi data tidak ditimpa. Pulihkan dulu dari cadangan online.');
+    if (r.status === 409) throw new Error('Data di HP ini jauh lebih sedikit dari cadangan online, jadi cadangan tidak ditimpa. Ketuk "Pulihkan dari cadangan".');
     if (!r.ok) throw new Error('Gagal mencadangkan. Akan dicoba lagi otomatis.');
     const { savedAt } = await r.json();
     save(LAST, savedAt);
+    save('ck-last-count', String(count(await exportAll())));
     set({ lastAt: savedAt });
   } catch (e) {
     set({ error: e instanceof TypeError ? 'Tidak ada internet. Dicadangkan otomatis saat online.' : (e as Error).message });
@@ -91,6 +92,29 @@ export async function changeCode(newCode: string): Promise<void> {
   }
 }
 
+const count = (d: Pick<BackupData, 'transactions' | 'wallets' | 'investments' | 'receivables'>) =>
+  d.transactions.length + d.wallets.length + d.investments.length + d.receivables.length;
+const txKey = (t: BackupData['transactions'][number]) => [t.date, t.type, t.amount, t.category, t.note, t.createdAt].join('|');
+
+/** Puts the online backup back, keeping anything recorded on this phone since it was emptied. */
+export async function restoreFromCloud(): Promise<number> {
+  if (!state.code) throw new Error('Kode pemulihan belum diisi.');
+  const backup = await fetchBackup(state.code);
+  if (!backup) throw new Error('Cadangan online untuk kode ini tidak ditemukan.');
+  const local = await exportAll();
+  const known = new Set(backup.transactions.map(txKey));
+  const fresh = local.transactions.filter((t) => !known.has(txKey(t)));
+  await restoreAll(backup);
+  if (fresh.length) await db.transactions.bulkAdd(fresh.map(({ id: _id, ...t }) => t));
+  set({ error: '' });
+  return count(backup) + fresh.length;
+}
+
+/** Times the app found this phone's data gone, for diagnosing what clears it. */
+export function wipeLog(): { at: string; persisted: boolean | null; standalone: boolean; ua: string }[] {
+  try { return JSON.parse(load('ck-wipes') ?? '[]'); } catch { return []; }
+}
+
 export function disconnect() {
   save(CODE, null); save(LAST, null);
   set({ code: null, lastAt: null, error: '' });
@@ -115,3 +139,23 @@ for (const t of [db.transactions, db.wallets, db.categories, db.investments, db.
 window.addEventListener('online', () => { if (pending) schedule(); });
 // Safety upload on start in case a change was missed.
 if (state.code && (!state.lastAt || Date.now() - new Date(state.lastAt).getTime() > 12 * 3600 * 1000)) setTimeout(schedule, 5000);
+
+// On start: if this phone's data is gone (or nearly) but the online backup has it, bring it back by itself.
+export let autoRestored: Promise<number> = Promise.resolve(0);
+if (state.code) {
+  autoRestored = (async () => {
+    await db.open();
+    const local = count(await exportAll());
+    const last = Number(load('ck-last-count') ?? 0);
+    if (last > 0 && local < last / 2) {
+      let persisted: boolean | null = null;
+      try { persisted = (await navigator.storage?.persisted?.()) ?? null; } catch { /* unknown */ }
+      const log = [...wipeLog(), { at: new Date().toISOString(), persisted, standalone: matchMedia('(display-mode: standalone)').matches, ua: navigator.userAgent }].slice(-10);
+      save('ck-wipes', JSON.stringify(log));
+    }
+    if (!navigator.onLine || (local > 0 && local >= last / 2)) return 0;
+    const backup = await fetchBackup(state.code!);
+    if (!backup || count(backup) === 0 || local >= count(backup) / 2) return 0;
+    return restoreFromCloud();
+  })().catch(() => 0);
+}

@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon';
 import { ModalHeader, toast } from '../components/ui';
 import { applyImport } from '../lib/applyImport';
 import { exportAll, restoreAll, type BackupData } from '../lib/db';
-import { changeCode, cloudAvailable, connect, disconnect, fetchBackup, uploadNow, useCloud, weakCode } from '../lib/cloud';
+import { changeCode, cloudAvailable, connect, disconnect, fetchBackup, restoreFromCloud, uploadNow, useCloud, weakCode, wipeLog } from '../lib/cloud';
 import { backupToDrive, driveConfigured, restoreFromDrive } from '../lib/gdrive';
 import { FIELD_LABELS, findHeaderRow, guessMapping, mapRows, readSheet, type Cell, type Field, type Mapping } from '../lib/importer';
 import { longDate, rp, todayISO } from '../lib/format';
@@ -231,6 +231,13 @@ function CloudSection({ onDone }: { onDone: () => void }) {
     toast('Data dipulihkan');
     onDone();
   });
+  const restoreActive = () => run(async () => {
+    if (!confirm('Kembalikan data dari cadangan online? Catatan baru di HP ini tetap disimpan.')) return;
+    await restoreFromCloud();
+    toast('Data dipulihkan');
+    onDone();
+  });
+  const wipes = wipeLog();
   const change = () => run(async () => {
     const next = prompt('Kode pemulihan baru (minimal 8 huruf/angka, sulit ditebak orang lain):')?.trim();
     if (!next) return;
@@ -265,7 +272,9 @@ function CloudSection({ onDone }: { onDone: () => void }) {
           {c.error && <div className="notice warn">{c.error}</div>}
           {weakCode(c.code) && <div className="notice warn">Kode ini terlalu mudah ditebak, jadi orang lain bisa membuka cadangan Anda. Ketuk “Ganti kode”.</div>}
           {error && <div className="notice err" role="alert">{error}</div>}
-          <button className="btn" disabled={busy || c.busy} onClick={change}>{busy ? 'Mengganti…' : 'Ganti kode'}</button>
+          <button className="btn primary" disabled={busy || c.busy} onClick={restoreActive}>Pulihkan dari cadangan</button>
+          <button className="btn" disabled={busy || c.busy} onClick={change}>{busy ? 'Memproses…' : 'Ganti kode'}</button>
+          {wipes.length > 0 && <div className="small muted">Data di HP ini terdeteksi terhapus {wipes.length}× (terakhir {when(wipes[wipes.length - 1].at)}, penyimpanan permanen: {String(wipes[wipes.length - 1].persisted)}, {wipes[wipes.length - 1].standalone ? 'ikon layar utama' : 'browser'}).</div>}
           <div className="grid2">
             <button className="btn primary" disabled={c.busy} onClick={() => uploadNow().then(() => toast('Tercadang online'), () => {})}>Cadangkan sekarang</button>
             <button className="btn" onClick={() => { if (confirm('Matikan cadangan online di HP ini? Cadangan yang sudah tersimpan tidak dihapus.')) disconnect(); }}>Matikan</button>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CatatSheet } from './components/CatatSheet';
 import { Icon } from './components/Icon';
-import { Toaster } from './components/ui';
+import { toast, Toaster } from './components/ui';
+import { autoRestored } from './lib/cloud';
 import { db, type Transaction, type TxType } from './lib/db';
 import { backupToDrive, driveConfigured } from './lib/gdrive';
 import { useOnline } from './lib/offline';
@@ -35,6 +36,7 @@ export function App() {
   // If the stored data cannot be opened, say so instead of showing an empty app.
   const [dbError, setDbError] = useState('');
   useEffect(() => { db.open().catch((e: Error) => setDbError(`${e.name}: ${e.message}`)); }, []);
+  useEffect(() => { autoRestored.then((n) => { if (n) toast('Data di HP ini sempat terhapus, sudah dikembalikan dari cadangan online'); }); }, []);
 
   useEffect(() => {
     // History is kept flat: Beranda underneath, at most one other page on top, so the

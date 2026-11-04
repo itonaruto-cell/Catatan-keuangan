@@ -34,12 +34,15 @@ export async function PUT(request) {
   const data = await request.json();
   if (data?.app !== 'catatan-keuangan' || !Array.isArray(data.transactions)) return json({ error: 'invalid' }, 400);
 
-  // Never let an emptied phone overwrite a backup that has data, unless the user explicitly asked.
+  // Never let a phone that lost its data overwrite a backup that has it (empty, or less than half
+  // of a sizeable backup), unless the user explicitly asked.
   const force = new URL(request.url).searchParams.get('force') === '1';
   if (!force) {
     const old = await readLatest(dir).catch(() => null);
     const count = (d) => d.transactions.length + d.wallets.length + d.investments.length + d.receivables.length;
-    if (old && count(old) > 0 && count(data) === 0) return json({ error: 'empty-over-data' }, 409);
+    if (old && count(old) > 0 && (count(data) === 0 || (count(old) >= 10 && count(data) < count(old) / 2))) {
+      return json({ error: 'shrink' }, 409);
+    }
   }
 
   const body = JSON.stringify(data);

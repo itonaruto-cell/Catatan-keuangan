@@ -45,4 +45,10 @@ describe('backup api', () => {
     expect((await GET(req('GET', 'kode-lama-1'))).status).toBe(404);
     expect((await GET(req('GET', 'kode-baru-1'))).status).toBe(200);
   });
+
+  it('refuses a phone that lost most of its data from overwriting a large backup', async () => {
+    await PUT(req('PUT', 'kode-besar-1', data(100)));
+    expect((await PUT(req('PUT', 'kode-besar-1', data(3)))).status).toBe(409);
+    expect((await PUT(req('PUT', 'kode-besar-1', data(90)))).status).toBe(200);
+  });
 });
