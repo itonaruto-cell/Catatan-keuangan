@@ -28,7 +28,14 @@ export async function GET(request) {
   if (file) {
     if (!/^backups\/[0-9a-f]{64}\/[0-9-]+\.json$|^backups\/[0-9a-f]{64}\/latest\.json$/.test(file)) return json({ error: 'bad file' }, 400);
     const data = await read(file);
-    return data ? json(data) : json({ error: 'not-found' }, 404);
+    if (!data) return json({ error: 'not-found' }, 404);
+    return new Response(JSON.stringify(data), {
+      headers: {
+        'content-type': 'application/json',
+        'content-disposition': 'attachment; filename="catatan-keuangan-pemulihan.json"',
+        'cache-control': 'no-store',
+      },
+    });
   }
 
   // Overview: every stored file, plus a record count for each folder's latest.json.
