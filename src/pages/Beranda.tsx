@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Icon } from '../components/Icon';
+import { BackupBanner } from '../components/BackupBanner';
 import { Badge } from '../components/ui';
 import { db, receivableRemaining, type Transaction } from '../lib/db';
 import { dayLabel, MONTHS, MONTHS_SHORT, parseISO, rp, todayISO } from '../lib/format';
@@ -63,6 +64,8 @@ export function Beranda({ onEdit, go }: { onEdit: (t: Transaction) => void; go: 
             <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
           ))}
         </div>
+
+        <BackupBanner go={go} />
 
         {dueSoon.length > 0 && (
           <button className="notice warn row" style={{ border: 'none', textAlign: 'left' }} onClick={() => go('aset')}>

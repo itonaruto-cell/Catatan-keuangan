@@ -68,14 +68,31 @@ export async function uploadNow(force = false): Promise<void> {
 /** Turns on online backup with this code: either restores the backup stored under it, or uploads this phone's data. */
 export async function connect(code: string, mode: 'restore' | 'upload'): Promise<void> {
   code = code.trim();
-  if (mode === 'restore') {
-    const data = await fetchBackup(code);
-    if (!data) throw new Error('Tidak ada cadangan dengan kode itu. Cek lagi ejaannya.');
-    await restoreAll(data);
-  }
+  if (mode === 'restore' && !(await fetchBackup(code))) throw new Error('Tidak ada cadangan dengan kode itu. Cek lagi ejaannya.');
   save(CODE, code);
   set({ code });
-  if (mode === 'upload') await uploadNow();
+  // Restoring keeps anything already recorded on this phone.
+  if (mode === 'restore') await restoreFromCloud();
+  else await uploadNow();
+  rememberCode(code);
+}
+
+// The code is also offered to the browser's password manager (Google Password Manager on Android),
+// which survives the phone clearing the app's storage, so it can be filled in again later.
+const CRED_ID = 'Catatan Keuangan';
+export function rememberCode(code: string): void {
+  try {
+    const PC = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string; name?: string }) => Credential }).PasswordCredential;
+    if (PC && navigator.credentials) navigator.credentials.store(new PC({ id: CRED_ID, password: code, name: 'Kode pemulihan' })).catch(() => {});
+  } catch { /* not supported */ }
+}
+
+/** The code saved in the browser's password manager, if the browser hands it over. */
+export async function savedCode(mediation: 'silent' | 'optional' = 'silent'): Promise<string | null> {
+  try {
+    const c = await (navigator.credentials as unknown as { get(o: object): Promise<{ id?: string; password?: string } | null> })?.get({ password: true, mediation });
+    return c?.password ?? null;
+  } catch { return null; }
 }
 
 /** Moves the backup to a new code and deletes everything stored under the old one. */
@@ -86,6 +103,7 @@ export async function changeCode(newCode: string): Promise<void> {
   save(CODE, newCode);
   set({ code: newCode });
   await uploadNow();
+  rememberCode(newCode);
   if (old && old.toLowerCase() !== newCode.toLowerCase()) {
     const r = await call('DELETE', old);
     if (!r.ok) throw new Error('Kode baru sudah aktif, tapi cadangan lama belum terhapus. Coba lagi nanti.');

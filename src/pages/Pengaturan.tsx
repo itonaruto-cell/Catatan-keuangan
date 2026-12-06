@@ -68,7 +68,7 @@ export function Pengaturan({ onData }: { onData: () => void }) {
 
       <button className="list item" onClick={onData} style={{ border: '1px solid var(--border)' }}>
         <span className="ico" style={{ background: 'var(--acc-soft)', color: 'var(--acc-text)' }}><Icon name="cloud" /></span>
-        <span className="main"><span className="title" style={{ display: 'block' }}>Impor & cadangan</span><span className="sub" style={{ display: 'block' }}>Masukkan file lama, cadangkan ke Google Drive</span></span>
+        <span className="main"><span className="title" style={{ display: 'block' }}>Impor & cadangan</span><span className="sub" style={{ display: 'block' }}>Cadangan otomatis, salinan ke file, impor file lama</span></span>
         <Icon name="chevR" />
       </button>
 
@@ -128,7 +128,7 @@ function OfflineSection() {
           : voice === 'downloading' ? 'Mengunduh…'
           : <span className="muted">Butuh internet</span>)}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Semua data tersimpan di HP ini, jadi bisa dicatat kapan saja. Cadangan Google Drive jalan lagi otomatis saat HP online.</p>
+      <p className="small muted" style={{ margin: 0 }}>Semua data tersimpan di HP ini, jadi bisa dicatat kapan saja. Cadangan online jalan lagi otomatis saat HP online.</p>
     </section>
   );
 }

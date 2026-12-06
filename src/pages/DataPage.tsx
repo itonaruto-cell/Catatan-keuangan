@@ -14,8 +14,8 @@ export function DataPage({ onBack, onDone }: { onBack: () => void; onDone: () =>
     <div className="page">
       <ModalHeader title="Impor & Cadangan" onClose={onBack} />
       <CloudSection onDone={onDone} />
-      <ImportSection onDone={onDone} />
       <BackupSection />
+      <ImportSection onDone={onDone} />
     </div>
   );
 }
@@ -172,9 +172,9 @@ function BackupSection() {
 
   return (
     <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div className="section-label">Cadangan Google Drive</div>
       {driveConfigured() ? (
         <>
+          <div className="section-label">Cadangan Google Drive</div>
           <div className="card fields">
             <div className="field">
               <label htmlFor="auto-backup" style={{ flex: 1, width: 'auto', color: 'var(--text)' }}>Cadangkan otomatis tiap hari</label>
@@ -188,18 +188,16 @@ function BackupSection() {
           </div>
           <p className="small muted" style={{ margin: 0 }}>File “Catatan Keuangan - cadangan.json” disimpan di Google Drive Anda. Aplikasi hanya bisa melihat file yang dibuatnya sendiri.</p>
         </>
-      ) : (
-        <div className="notice warn">Cadangan Google Drive belum diaktifkan di aplikasi ini. Sementara itu, simpan cadangan sebagai file di bawah, lalu unggah ke Drive secara manual.</div>
-      )}
+      ) : null}
       {error && <div className="notice err" role="alert">{error}</div>}
 
-      <div className="section-label" style={{ marginTop: 6 }}>Cadangan manual</div>
+      <div className="section-label" style={{ marginTop: 6 }}>Salinan ke file (tambahan)</div>
       <div className="grid2">
         <button className="btn" onClick={downloadJson}><Icon name="download" size={18} />Unduh file</button>
         <button className="btn" onClick={() => jsonRef.current?.click()}><Icon name="upload" size={18} />Pulihkan file</button>
       </div>
       <input ref={jsonRef} type="file" accept="application/json,.json" hidden onChange={(e) => { restoreJson(e.target.files?.[0]); e.target.value = ''; }} />
-      <p className="small muted" style={{ margin: 0 }}>Data tersimpan di HP ini. Rutin cadangkan supaya aman kalau HP hilang atau ganti HP.</p>
+      <p className="small muted" style={{ margin: 0 }}>Tidak wajib kalau cadangan online aktif. Berguna sebagai salinan ekstra, misalnya sebulan sekali, simpan filenya ke Google Drive atau WhatsApp ke diri sendiri.</p>
     </section>
   );
 }
@@ -226,7 +224,7 @@ function CloudSection({ onDone }: { onDone: () => void }) {
   const restore = () => run(async () => {
     const data = await fetchBackup(code);
     if (!data) throw new Error('Tidak ada cadangan dengan kode itu. Cek lagi ejaannya.');
-    if (!confirm(`Pulihkan ${data.transactions.length} transaksi, ${data.wallets.length} dompet, ${data.investments.length} aset, dan ${data.receivables.length} piutang dari cadangan ${when(data.exportedAt)}? Isi HP ini akan diganti.`)) return;
+    if (!confirm(`Pulihkan ${data.transactions.length} transaksi, ${data.wallets.length} dompet, ${data.investments.length} aset, dan ${data.receivables.length} piutang dari cadangan ${when(data.exportedAt)}? Catatan yang sudah ada di HP ini tetap disimpan.`)) return;
     await connect(code, 'restore');
     toast('Data dipulihkan');
     onDone();
@@ -284,7 +282,7 @@ function CloudSection({ onDone }: { onDone: () => void }) {
       {available && !c.code && (
         <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <span className="small">Buat kode pemulihan yang mudah Anda ingat, minimal 8 huruf, gabungan kata dan angka yang sulit ditebak orang lain, misalnya <em>mangga-bca-1987</em>. Data HP ini akan tersalin otomatis ke penyimpanan online Anda. Di HP mana pun, data bisa dikembalikan dengan kode yang sama.</span>
-          <div className="card fields"><div className="field"><label htmlFor="cloud-code">Kode</label><input id="cloud-code" autoComplete="off" autoCapitalize="none" placeholder="Kode pemulihan" value={code} onChange={(e) => setCode(e.target.value)} /></div></div>
+          <div className="card fields"><div className="field"><input type="text" name="username" autoComplete="username" value="Catatan Keuangan" readOnly hidden /><label htmlFor="cloud-code">Kode</label><input id="cloud-code" name="password" type="password" autoComplete="current-password" autoCapitalize="none" placeholder="Kode pemulihan" value={code} onChange={(e) => setCode(e.target.value)} /></div></div>
           <div className="grid2">
             <button className="btn primary" disabled={busy || code.trim().length < 8} onClick={start}>Aktifkan</button>
             <button className="btn" disabled={busy || code.trim().length < 8} onClick={restore}>Pulihkan</button>
